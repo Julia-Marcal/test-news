@@ -29,17 +29,16 @@ type Article struct {
 
 const urlBase = "https://newsapi.org/v2/"
 const urlHeadlines = urlBase + "top-headlines?country=%s&apiKey=%s"
-const country = "us"
 
 var apiKey = config.LoadAPIKey()
 
-func GetHeadlines() {
+func GetHeadlines(country string) ([]Article, error) {
 	url := fmt.Sprintf(urlHeadlines, country, apiKey)
 
 	resp, err := http.Get(url)
 	if err != nil {
 		fmt.Println("Error fetching headlines:", err)
-		return
+		return nil, err
 	}
 
 	defer resp.Body.Close()
@@ -47,14 +46,14 @@ func GetHeadlines() {
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		fmt.Println("Error reading response body:", err)
-		return
+		return nil, err
 	}
 
 	var newsResponse Response
 	if err := json.Unmarshal(body, &newsResponse); err != nil {
 		fmt.Println("Error unmarshalling JSON:", err)
-		return
+		return nil, err
 	}
 
-	fmt.Println(newsResponse.Articles)
+	return newsResponse.Articles, nil
 }
