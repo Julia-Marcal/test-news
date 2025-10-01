@@ -32,28 +32,50 @@ const urlHeadlines = urlBase + "top-headlines?country=%s&apiKey=%s"
 
 var apiKey = config.LoadAPIKey()
 
-func GetHeadlines(country string) ([]Article, error) {
+func FetchRawData(country string) ([]byte, error) {
 	url := fmt.Sprintf(urlHeadlines, country, apiKey)
 
 	resp, err := http.Get(url)
 	if err != nil {
-		fmt.Println("Error fetching headlines:", err)
-		return nil, err
+		return nil, fmt.Errorf("error fetching headlines: %w", err)
 	}
-
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		fmt.Println("Error reading response body:", err)
+		return nil, fmt.Errorf("error reading response body: %w", err)
+	}
+
+	return body, nil
+}
+
+func ParseResponse(data []byte) ([]Article, error) {
+	var response Response
+	if err := json.Unmarshal(data, &response); err != nil {
+		return nil, fmt.Errorf("error parsing JSON: %w", err)
+	}
+	return response.Articles, nil
+}
+
+func GetHeadlines(country string) ([]Article, error) {
+	data, err := FetchRawData(country)
+
+	if err != nil {
 		return nil, err
 	}
 
-	var newsResponse Response
-	if err := json.Unmarshal(body, &newsResponse); err != nil {
-		fmt.Println("Error unmarshalling JSON:", err)
-		return nil, err
+	articles, err := ParseResponse(data)
+
+	if err != nil {
+		return nil, fmt.Errorf("error parsing response: %w", err)
 	}
 
-	return newsResponse.Articles, nil
+	for i, article := range articles {
+		if i >= 5 {
+			break
+		}
+		fmt.Printf("%d. %s\n", i+1, article.Title)
+	}
+
+	return articles, nil
 }
